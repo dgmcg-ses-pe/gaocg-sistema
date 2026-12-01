@@ -945,22 +945,99 @@ table.tabela tbody tr.recibo-atualizado-extensao td { background: #e3f5e8; trans
 }
 
 /* ===== Assistente de Gerar Relatório (Parte 3, 2026-07-28) ===== */
-.rel-wizard { display: flex; flex-direction: column; gap: 16px; }
+/* Modal único com prévia ao vivo (sessão 2026-12-01): config à esquerda,
+   prévia à direita (embaixo em tela estreita). */
+.modal.grande.rel-modal { max-width: 1240px; }
+.rel-wizard { display: flex; flex-direction: column; gap: 14px; }
+.rel-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
+.rel-config { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rel-secao { border: 1px solid var(--cinza-200); border-radius: var(--raio); padding: 12px 14px; background: var(--superficie, var(--branco)); }
 .rel-secao > label { display: block; font-size: 13px; font-weight: 600; color: var(--azul-escuro); margin-bottom: 6px; }
-.rel-hint { font-weight: 400; color: var(--cinza-500); font-size: 11.5px; }
+.rel-secao-titulo { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13.5px; font-weight: 600; color: var(--cinza-900); }
+.rel-secao-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.rel-secao-cab .rel-secao-titulo { margin: 0; }
+.rel-passo { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--azul); color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+.rel-hint { font-weight: 400; color: var(--cinza-500); font-size: 11.5px; margin: 6px 0 0; }
+.rel-secao-titulo .rel-hint { margin: 0; }
+.rel-origem { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: var(--azul-claro); color: var(--azul-escuro); font-size: 12px; }
 .rel-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .rel-input { padding: 8px; border: 1px solid var(--cinza-200); border-radius: 8px; background: var(--branco); color: var(--cinza-900); font-size: 13px; }
 select.rel-input { min-width: 180px; }
-input.rel-input { min-width: 220px; flex: 1; }
-.rel-filtros { display: flex; flex-wrap: wrap; gap: 12px; }
-.rel-filtros .campo { margin: 0; min-width: 160px; }
-.rel-colunas { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 14px; }
+input.rel-input { min-width: 200px; flex: 1; }
+.rel-filtros { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.rel-filtros .campo { margin: 0; min-width: 150px; flex: 1 1 150px; }
+.rel-filtros .campo.rel-campo-check { display: flex; align-items: flex-end; }
+.rel-extras { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.rel-extras:empty { display: none; }
+.rel-extras > .rel-hint { margin: 0; }
+.rel-colunas { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 4px 14px; }
 .rel-col-item { font-size: 12.5px; }
-.rel-formatos { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-.rel-modelos, .rel-salvar { background: var(--cinza-100); padding: 12px; border-radius: 10px; }
+.rel-col-tipo { font-size: 10.5px; color: var(--verde); font-weight: 600; }
+.botao.rel-botao-mini { padding: 4px 10px; font-size: 12px; }
+.rel-desativado { opacity: .55; }
 
+/* Fonte e formato: botões de escolha (radio por baixo, para teclado e leitor de tela). */
+.rel-escolhas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rel-escolha { position: relative; cursor: pointer; }
+.rel-escolha input { position: absolute; opacity: 0; pointer-events: none; }
+.rel-escolha span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--cinza-300); border-radius: 8px; font-size: 13px; color: var(--cinza-700); background: var(--superficie, var(--branco)); }
+.rel-escolha:hover span { border-color: var(--azul); }
+.rel-escolha input:checked + span { border-color: var(--azul); background: var(--azul-claro); color: var(--azul-escuro); font-weight: 600; box-shadow: inset 0 0 0 1px var(--azul); }
+.rel-escolha input:focus-visible + span { outline: 2px solid var(--azul); outline-offset: 2px; }
+.rel-formatos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rel-formato span { width: 100%; }
+
+.rel-modelos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--superficie-2, var(--cinza-100)); padding: 10px 12px; border-radius: var(--raio); }
+.rel-modelos > label { font-size: 13px; font-weight: 600; color: var(--cinza-700); }
+.rel-modelos select.rel-input { flex: 1; min-width: 200px; }
+.rel-salvar { background: var(--superficie-2, var(--cinza-100)); }
+
+/* Prévia ao vivo */
+.rel-previa { position: sticky; top: 0; border: 1px solid var(--cinza-200); border-radius: var(--raio); background: var(--superficie-2, var(--cinza-100)); padding: 12px 14px; min-width: 0; }
+.rel-previa-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13.5px; }
+.rel-previa-status { font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; color: var(--cinza-500); }
+.rel-previa-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.rel-previa-status.ok { color: var(--verde); }
+.rel-previa-status.carregando { color: var(--amarelo); }
+.rel-previa-status.erro { color: var(--vermelho); }
+.rel-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.rel-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: var(--azul-claro); color: var(--azul-escuro); font-size: 12px; font-weight: 600; }
+.rel-chip-filtro { background: var(--superficie-2, var(--cinza-100)); color: var(--cinza-700); border: 1px solid var(--cinza-300); font-weight: 500; }
+.rel-chip-filtro button { border: none; background: none; cursor: pointer; color: var(--cinza-500); font-size: 15px; line-height: 1; padding: 0 0 0 2px; }
+.rel-chip-filtro button:hover { color: var(--vermelho); }
+.rel-previa-corpo { transition: opacity .15s; }
+.rel-previa-corpo.desatualizada { opacity: .5; }
+.rel-previa-msg { margin: 16px 0; text-align: center; color: var(--cinza-500); font-size: 13px; }
+.rel-previa-msg.erro { color: var(--vermelho); }
+.rel-previa-tabela { max-height: 52vh; overflow: auto; border: 1px solid var(--cinza-200); border-radius: 8px; background: var(--superficie, var(--branco)); }
+.rel-previa table.rel-tabela { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.rel-previa .rel-tabela th, .rel-previa .rel-tabela td { padding: 4px 7px; border-bottom: 1px solid var(--cinza-200); text-align: left; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.rel-previa .rel-tabela thead th { position: sticky; top: 0; background: var(--superficie, var(--branco)); color: var(--azul-escuro); font-weight: 700; box-shadow: inset 0 -2px 0 var(--azul); }
+.rel-previa .rel-num { text-align: right; font-variant-numeric: tabular-nums; }
+.rel-previa .rel-grupo td { background: var(--superficie-2, var(--cinza-100)); font-weight: 700; color: var(--azul-escuro); }
+.rel-previa .rel-grupo-n { font-weight: 400; color: var(--cinza-500); }
+.rel-previa .rel-subtotal td { font-weight: 600; }
+.rel-previa .rel-total td { background: var(--azul-claro); color: var(--azul-escuro); font-weight: 700; }
+.rel-previa .rel-mais td { color: var(--cinza-500); font-style: italic; }
+.rel-previa .rel-grafico { margin-bottom: 10px; }
+.rel-previa .rel-grafico h2 { font-size: 12px; margin: 0 0 6px; color: var(--cinza-700); }
+.rel-previa .rel-bar-linha { display: grid; grid-template-columns: 120px 1fr 110px; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 11.5px; }
+.rel-previa .rel-bar-rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-previa .rel-bar-trilho { background: var(--cinza-200); border-radius: 4px; height: 10px; overflow: hidden; }
+.rel-previa .rel-bar-fill { height: 100%; background: var(--azul); border-radius: 4px; }
+.rel-previa .rel-bar-val { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Rodapé: resumo do que vai ser gerado à esquerda, botões à direita. */
+.rel-resumo { margin-right: auto; align-self: center; font-size: 12.5px; color: var(--cinza-700); }
+
+@media (max-width: 980px) {
+  .rel-layout { grid-template-columns: minmax(0, 1fr); }
+  .rel-previa { position: static; }
+}
 @media (max-width: 720px) {
   input.rel-input, select.rel-input { min-width: 140px; }
+  .rel-formatos { grid-template-columns: minmax(0, 1fr); }
+  .rel-resumo { flex-basis: 100%; }
 }
 
 /* ===== Editor com negrito (Objeto da despesa no SOF, 2026-07-28) ===== */
