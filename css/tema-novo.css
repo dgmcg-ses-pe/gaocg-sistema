@@ -363,8 +363,10 @@ html[data-tema="novo"] .cartao-unidade.inativa { border-left-color: var(--cinza-
 html[data-tema="novo"] .cartao-sugestao { background: var(--superficie-2); color: var(--cinza-900); box-shadow: none; border: 1px solid var(--cinza-200); }
 html[data-tema="novo"] .cartao-sugestao:hover { box-shadow: var(--sombra-forte); border-color: var(--cinza-300); }
 html[data-tema="novo"] .cartao-sof-titulo, html[data-tema="novo"] .cartao-ne-numero { color: var(--cinza-900); font-family: var(--fonte-mono); font-size: 19px; letter-spacing: -.01em; }
-html[data-tema="novo"] .cartao-sof-subtitulo { color: var(--cinza-500); font-weight: 650; text-transform: uppercase; font-size: 11px; letter-spacing: .04em; }
-html[data-tema="novo"] .cartao-ne-unidade { color: var(--cinza-500); font-weight: 650; text-transform: uppercase; font-size: 11px; letter-spacing: .04em; }
+/* Nome da unidade em destaque nos cards de SOF e NE (pedido do usuário,
+   2026-12-01: antes era cinza, 11px, e passava despercebido). */
+html[data-tema="novo"] .cartao-sof-subtitulo,
+html[data-tema="novo"] .cartao-ne-unidade { color: var(--azul-escuro); font-weight: 700; font-size: 15px; line-height: 1.3; letter-spacing: 0; text-transform: none; margin: 2px 0 8px; }
 html[data-tema="novo"] .cartao-sof-infogrid, html[data-tema="novo"] .cartao-ne-infogrid { background: var(--superficie-2); border: 1px solid var(--cinza-200); }
 html[data-tema="novo"] .cartao-sof-infogrid-item span, html[data-tema="novo"] .cartao-ne-infogrid-item span { color: var(--cinza-500); font-weight: 650; }
 html[data-tema="novo"] .cartao-sof-infogrid-item strong, html[data-tema="novo"] .cartao-ne-infogrid-item strong { color: var(--cinza-900); }

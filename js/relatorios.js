@@ -22,23 +22,41 @@
  */
 
 const TelaRelatorios = (function () {
+  // Passo 2 tem os MESMOS filtros de cada página, na mesma ordem (pedido do
+  // usuário, 2026-12-01), menos a busca livre - que, se vier da tela, entra
+  // como etiqueta removível (EXTRAS_). O backend aplica todos eles em cada
+  // fonte (montarLinhas* em gaocg-supabase/.../_shared/relatorios.ts).
   const FILTROS_POR_FONTE_ = {
-    recibos: ['competencia', 'oss', 'unidade', 'tipo_unidade', 'fonte', 'status'],
-    notasEmpenho: ['oss', 'unidade', 'tipo_unidade', 'fonte'],
-    sof: ['oss', 'unidade', 'tipo_unidade'],
-    unidades: ['oss', 'unidade', 'tipo_unidade', 'somenteAtivas']
+    recibos: ['competencia', 'ano', 'unidade', 'oss', 'tipo_unidade', 'objeto', 'fonte', 'dea', 'status'],
+    notasEmpenho: ['competencia', 'ano', 'unidade', 'oss', 'tipo_unidade', 'objeto', 'fonte', 'dea', 'saldoBaixo'],
+    sof: ['ano', 'unidade', 'oss', 'tipo_unidade', 'objeto', 'fonte', 'dea', 'semNe'],
+    unidades: ['unidade', 'tipo_unidade', 'oss', 'somenteAtivas']
   };
-  // Filtros que só as telas têm campo (busca livre, objeto, DEA...): entram no
-  // modal como etiquetas removíveis. Só os que o backend aplica naquela fonte
-  // (montarLinhas* em gaocg-supabase/.../_shared/relatorios.ts) - um filtro
-  // que o relatório ignoraria não aparece, senão a prévia enganaria.
+  // tipo 'multi' = filtro de múltipla escolha; 'check' = caixinha. `chave` é o
+  // nome do parâmetro mandado ao backend (o mesmo de filtrosAtuais() das telas).
+  const FILTRO_DEF_ = {
+    competencia: { tipo: 'multi', rotulo: 'Competência', chave: 'competencia', opcoes: () => UI.listaCompetencias() },
+    ano: { tipo: 'multi', rotulo: 'Ano', chave: 'ano', opcoes: () => UI.listaAnos() },
+    unidade: { tipo: 'multi', rotulo: 'Unidade', chave: 'unidade_id', opcoes: f => (f === 'unidades' ? state.opcoes.todasUnidades : state.opcoes.unidades) },
+    oss: { tipo: 'multi', rotulo: 'OSS', chave: 'oss', opcoes: () => state.opcoes.oss },
+    tipo_unidade: { tipo: 'multi', rotulo: 'Tipo de unidade', chave: 'tipo_unidade', opcoes: () => state.opcoes.tipoUnidade },
+    objeto: { tipo: 'multi', rotulo: 'Objeto', chave: 'objeto', opcoes: () => state.opcoes.objeto },
+    fonte: { tipo: 'multi', rotulo: 'Fonte', chave: 'fonte', opcoes: () => OPCOES_FONTE_ },
+    dea: { tipo: 'multi', rotulo: 'DEA', chave: 'dea', opcoes: () => ['SIM', 'NÃO'] },
+    status: { tipo: 'multi', rotulo: 'Status', chave: 'status', opcoes: () => state.opcoes.status },
+    saldoBaixo: { tipo: 'check', rotulo: 'Somente saldo abaixo da parcela', chave: 'saldoBaixo', padrao: false },
+    semNe: { tipo: 'check', rotulo: 'Sem NE emitida', chave: 'semNe', padrao: false },
+    somenteAtivas: { tipo: 'check', rotulo: 'Somente ativas', chave: 'somenteAtivas', padrao: true }
+  };
+  // Filtros sem campo no modal: a busca livre da tela e o período de/até de
+  // modelos salvos antes de 2026-12-01 (o backend de Recibos ainda aplica).
   const EXTRAS_POR_FONTE_ = {
-    recibos: ['busca', 'objeto', 'dea', 'competencia', 'ano'],
-    notasEmpenho: ['busca', 'objeto', 'dea', 'competencia', 'ano', 'saldoBaixo'],
-    sof: [],
+    recibos: ['busca', 'competenciaInicio', 'competenciaFim'],
+    notasEmpenho: ['busca'],
+    sof: ['busca'],
     unidades: ['busca']
   };
-  const ROTULO_EXTRA_ = { busca: 'Busca', objeto: 'Objeto', dea: 'DEA', competencia: 'Competência', ano: 'Ano', saldoBaixo: 'Só saldo baixo' };
+  const ROTULO_EXTRA_ = { busca: 'Busca', competenciaInicio: 'Competência a partir de', competenciaFim: 'Competência até' };
   const DESCRICAO_FONTE_ = {
     recibos: 'Uma linha por recibo.',
     notasEmpenho: 'Uma linha por Nota de Empenho agrupada (original + reforços), como nos cards.',
@@ -62,19 +80,24 @@ const TelaRelatorios = (function () {
 
   async function carregarBase_() {
     if (carregado) return;
-    const [cat, unidades, oss, status, modelos] = await Promise.all([
+    const [cat, unidades, todasUnidades, oss, objeto, status, modelos] = await Promise.all([
       Api.chamar('obterCatalogoRelatorios', {}, { cache: true }),
       Api.chamar('listarUnidades', { somenteAtivas: true, pageSize: 100000 }, { cache: true }),
+      // A tela de Unidades lista também as inativas no filtro de Unidade.
+      Api.chamar('listarUnidades', { somenteAtivas: false, pageSize: 100000 }, { cache: true }),
       TelaListas.obterOpcoes('OSS'),
+      TelaListas.obterOpcoes('OBJETO'),
       TelaListas.obterOpcoes('STATUS_RECIBO'),
       Api.chamar('listarModelosRelatorio')
     ]);
     cat.fontes.forEach(f => { state.catalogo[f.fonte] = f; });
     state.opcoes.unidades = (unidades.items || []).map(u => ({ valor: u.id, rotulo: u.nome }));
+    state.opcoes.todasUnidades = (todasUnidades.items || []).map(u => ({ valor: u.id, rotulo: u.nome }));
     // Tipo de unidade: deriva dos valores realmente cadastrados (mesmo
     // princípio de SOF/NE/Recibos), em vez de uma lista fixa à parte.
-    state.opcoes.tipoUnidade = Array.from(new Set((unidades.items || []).map(u => u.tipo).filter(Boolean))).sort();
+    state.opcoes.tipoUnidade = Array.from(new Set((todasUnidades.items || []).map(u => u.tipo).filter(Boolean))).sort();
     state.opcoes.oss = (oss || []).map(o => o.valor);
+    state.opcoes.objeto = (objeto || []).map(o => o.valor);
     state.opcoes.status = (status || []).map(o => o.valor);
     state.modelos = modelos || [];
     state.fontesOrdem = cat.fontes.map(f => f.fonte);
@@ -252,32 +275,22 @@ const TelaRelatorios = (function () {
     montarAgrupar_(fonte);
   }
 
+  function idFiltro_(k) { return 'relF_' + k; }
+
   function montarFiltros_(fonte) {
     const disp = FILTROS_POR_FONTE_[fonte] || [];
-    const tem = k => disp.indexOf(k) !== -1;
-    let html = '';
-    if (tem('competencia')) {
-      html += `<div class="campo"><label for="relCompInicio">Competência de</label><select id="relCompInicio" class="rel-input">${UI.opcoesCompetenciaHtml('', true)}</select></div>`;
-      html += `<div class="campo"><label for="relCompFim">até</label><select id="relCompFim" class="rel-input">${UI.opcoesCompetenciaHtml('', true)}</select></div>`;
+    // Caixinhas ficam no fim, depois dos filtros de lista (como nas páginas).
+    const multis = disp.filter(k => FILTRO_DEF_[k].tipo === 'multi');
+    const checks = disp.filter(k => FILTRO_DEF_[k].tipo === 'check');
+    let html = multis.map(k =>
+      `<div class="campo"><label style="width:100%">${UI.escaparHtml(FILTRO_DEF_[k].rotulo)}</label><div id="${idFiltro_(k)}"></div></div>`).join('');
+    if (checks.length) {
+      html += `<div class="rel-filtros-checks">${checks.map(k =>
+        `<label class="rotulo-checkbox"><input type="checkbox" class="rel-filtro-check" id="${idFiltro_(k)}" ${FILTRO_DEF_[k].padrao ? 'checked' : ''} /> ${UI.escaparHtml(FILTRO_DEF_[k].rotulo)}</label>`).join('')}</div>`;
     }
-    if (tem('oss')) html += filtroMultiploCampo_('OSS', 'relFiltroOss');
-    if (tem('unidade')) html += filtroMultiploCampo_('Unidade', 'relFiltroUnidade');
-    if (tem('tipo_unidade')) html += filtroMultiploCampo_('Tipo de unidade', 'relFiltroTipoUnidade');
-    if (tem('fonte')) html += filtroMultiploCampo_('Fonte', 'relFiltroFonte');
-    if (tem('status')) html += filtroMultiploCampo_('Status', 'relFiltroStatus');
-    if (tem('somenteAtivas')) html += `<div class="campo rel-campo-check"><label class="rotulo-checkbox"><input type="checkbox" id="relSomenteAtivas" /> Só unidades ativas</label></div>`;
     document.getElementById('relFiltros').innerHTML = html;
-
     const aoMudar = () => agendarDados_();
-    if (tem('oss')) UI.criarFiltroMultiplo('relFiltroOss', state.opcoes.oss, aoMudar);
-    if (tem('unidade')) UI.criarFiltroMultiplo('relFiltroUnidade', state.opcoes.unidades, aoMudar);
-    if (tem('tipo_unidade')) UI.criarFiltroMultiplo('relFiltroTipoUnidade', state.opcoes.tipoUnidade, aoMudar);
-    if (tem('fonte')) UI.criarFiltroMultiplo('relFiltroFonte', OPCOES_FONTE_, aoMudar);
-    if (tem('status')) UI.criarFiltroMultiplo('relFiltroStatus', state.opcoes.status, aoMudar);
-  }
-
-  function filtroMultiploCampo_(rotulo, id) {
-    return `<div class="campo"><label style="width:100%">${rotulo}</label><div id="${id}"></div></div>`;
+    multis.forEach(k => UI.criarFiltroMultiplo(idFiltro_(k), FILTRO_DEF_[k].opcoes(fonte) || [], aoMudar));
   }
 
   function renderExtras_() {
@@ -334,19 +347,13 @@ const TelaRelatorios = (function () {
   function valId_(id) { const el = document.getElementById(id); return el ? el.value : ''; }
 
   function lerFiltros_(fonte) {
-    const disp = FILTROS_POR_FONTE_[fonte] || [];
-    const tem = k => disp.indexOf(k) !== -1;
     const filtros = {};
-    if (tem('competencia')) {
-      if (valId_('relCompInicio')) filtros.competenciaInicio = valId_('relCompInicio');
-      if (valId_('relCompFim')) filtros.competenciaFim = valId_('relCompFim');
-    }
-    if (tem('oss')) filtros.oss = UI.valoresFiltroMultiplo('relFiltroOss');
-    if (tem('unidade')) filtros.unidade_id = UI.valoresFiltroMultiplo('relFiltroUnidade');
-    if (tem('tipo_unidade')) filtros.tipo_unidade = UI.valoresFiltroMultiplo('relFiltroTipoUnidade');
-    if (tem('fonte')) filtros.fonte = UI.valoresFiltroMultiplo('relFiltroFonte');
-    if (tem('status')) filtros.status = UI.valoresFiltroMultiplo('relFiltroStatus');
-    if (tem('somenteAtivas')) filtros.somenteAtivas = !!(document.getElementById('relSomenteAtivas') || {}).checked;
+    (FILTROS_POR_FONTE_[fonte] || []).forEach(k => {
+      const def = FILTRO_DEF_[k];
+      filtros[def.chave] = def.tipo === 'multi'
+        ? UI.valoresFiltroMultiplo(idFiltro_(k))
+        : !!(document.getElementById(idFiltro_(k)) || {}).checked;
+    });
     Object.keys(ctx.extras).forEach(k => { filtros[k] = ctx.extras[k]; });
     return filtros;
   }
@@ -369,16 +376,14 @@ const TelaRelatorios = (function () {
   /** Põe nos campos os filtros de uma tela ou de um modelo salvo. */
   function aplicarFiltros_(f, fonte) {
     f = f || {};
-    if (document.getElementById('relCompInicio')) document.getElementById('relCompInicio').value = f.competenciaInicio || '';
-    if (document.getElementById('relCompFim')) document.getElementById('relCompFim').value = f.competenciaFim || '';
-    UI.definirValoresFiltroMultiplo('relFiltroOss', f.oss || []);
-    UI.definirValoresFiltroMultiplo('relFiltroUnidade', f.unidade_id || []);
-    // A tela de Unidades chama o tipo de "tipo"; o relatório, de "tipo_unidade" (o backend aceita os dois).
-    UI.definirValoresFiltroMultiplo('relFiltroTipoUnidade', f.tipo_unidade || f.tipo || []);
-    UI.definirValoresFiltroMultiplo('relFiltroFonte', f.fonte || []);
-    UI.definirValoresFiltroMultiplo('relFiltroStatus', f.status || []);
-    const ativas = document.getElementById('relSomenteAtivas');
-    if (ativas) ativas.checked = !!f.somenteAtivas;
+    (FILTROS_POR_FONTE_[fonte] || []).forEach(k => {
+      const def = FILTRO_DEF_[k];
+      let v = f[def.chave];
+      // A tela de Unidades chama o tipo de "tipo"; o relatório, de "tipo_unidade" (o backend aceita os dois).
+      if (k === 'tipo_unidade' && vazio_(v)) v = f.tipo;
+      if (def.tipo === 'multi') UI.definirValoresFiltroMultiplo(idFiltro_(k), Array.isArray(v) ? v : (vazio_(v) ? [] : [v]));
+      else document.getElementById(idFiltro_(k)).checked = v === undefined ? !!def.padrao : !!v;
+    });
     ctx.extras = {};
     (EXTRAS_POR_FONTE_[fonte] || []).forEach(k => {
       let v = f[k];
@@ -417,7 +422,7 @@ const TelaRelatorios = (function () {
     if (!t || t.closest('.filtro-multiplo')) return; // esses avisam por conta própria (aoMudar)
     if (t.name === 'relFonte') { montarFonte_(t.value); renderPrevia_(); agendarDados_(0); return; }
     if (t.id === 'relModeloSel') { carregarModeloSelecionado_(); return; }
-    if (t.id === 'relCompInicio' || t.id === 'relCompFim' || t.id === 'relSomenteAtivas') { agendarDados_(); return; }
+    if (t.classList.contains('rel-filtro-check')) { agendarDados_(); return; }
     renderPrevia_(); // colunas, agrupamento, gráfico, formato: só redesenha
   }
 
@@ -520,7 +525,9 @@ const TelaRelatorios = (function () {
     const partes = [state.catalogo[config.fonte].rotulo];
     const periodo = periodoTexto_(config);
     if (periodo) partes.push(periodo);
-    const n = Object.keys(config.filtros).filter(k => k !== 'competenciaInicio' && k !== 'competenciaFim' && !vazio_(config.filtros[k])).length;
+    // O que já aparece no período (competência/ano) não conta de novo como filtro.
+    const noPeriodo = periodo ? ['competenciaInicio', 'competenciaFim', 'competencia', 'ano'] : [];
+    const n = Object.keys(config.filtros).filter(k => noPeriodo.indexOf(k) === -1 && !vazio_(config.filtros[k])).length;
     partes.push(n ? n + (n === 1 ? ' filtro' : ' filtros') : 'sem filtros');
     partes.push(config.agruparPor ? 'por ' + ROTULO_DIMENSAO_[config.agruparPor] : 'sem agrupamento');
     partes.push((FORMATOS_.find(f => f.valor === config.formato) || FORMATOS_[0]).rotulo);
@@ -624,6 +631,9 @@ const TelaRelatorios = (function () {
   // ----- tabela e gráfico (usados pela saída final E pela prévia) -----
   function periodoTexto_(config) {
     const f = config.filtros || {};
+    const lista = v => (v.length > 4 ? v.slice(0, 4).join(', ') + ' +' + (v.length - 4) : v.join(', '));
+    if (Array.isArray(f.competencia) && f.competencia.length) return lista(f.competencia);
+    if (Array.isArray(f.ano) && f.ano.length) return (f.ano.length === 1 ? 'ano ' : 'anos ') + lista(f.ano);
     if (f.competenciaInicio && f.competenciaFim) return f.competenciaInicio + ' a ' + f.competenciaFim;
     if (f.competenciaInicio) return 'a partir de ' + f.competenciaInicio;
     if (f.competenciaFim) return 'até ' + f.competenciaFim;

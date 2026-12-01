@@ -964,9 +964,13 @@ table.tabela tbody tr.recibo-atualizado-extensao td { background: #e3f5e8; trans
 .rel-input { padding: 8px; border: 1px solid var(--cinza-200); border-radius: 8px; background: var(--branco); color: var(--cinza-900); font-size: 13px; }
 select.rel-input { min-width: 180px; }
 input.rel-input { min-width: 200px; flex: 1; }
-.rel-filtros { display: flex; flex-wrap: wrap; gap: 10px 12px; }
-.rel-filtros .campo { margin: 0; min-width: 150px; flex: 1 1 150px; }
-.rel-filtros .campo.rel-campo-check { display: flex; align-items: flex-end; }
+/* Grade de colunas iguais: todos os filtros com a mesma largura e o mesmo
+   espaço entre si, sem o último esticar a linha inteira. */
+.rel-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 12px; }
+.rel-filtros .campo { margin: 0; min-width: 0; }
+.rel-filtros .campo label { margin-bottom: 5px; }
+.rel-filtros .filtro-multiplo { width: 100%; }
+.rel-filtros-checks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 2px; }
 .rel-extras { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .rel-extras:empty { display: none; }
 .rel-extras > .rel-hint { margin: 0; }
