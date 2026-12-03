@@ -86,7 +86,8 @@ const TelaUsuarios = (function () {
    *
    * Edição: nome completo aparece só pra CONSULTA (desabilitado) - como o
    * nome aparece no app é algo que só o próprio dono da conta muda, em "Minha
-   * conta" (alterarMeuNome, js/app.js). Aqui só dá pra mexer no perfil.
+   * conta" (alterarMeuNome, js/app.js). Aqui dá pra mexer no login e no perfil
+   * (o login de um Administrador só outro Administrador muda).
    */
   function abrirFormulario(usuario) {
     const editando = !!usuario;
@@ -94,7 +95,8 @@ const TelaUsuarios = (function () {
       <form id="formUsuario">
         <div class="campo"><label>Nome completo</label><input id="usNome" value="${UI.escaparHtml(usuario.nome)}" disabled /></div>
         <p class="ajuda">Só o próprio usuário pode alterar como o nome dele aparece no aplicativo (em "Minha conta").</p>
-        <div class="campo"><label>Login</label><input value="${UI.escaparHtml(usuario.login)}" disabled /></div>
+        <div class="campo"><label>Login</label><input id="usLogin" value="${UI.escaparHtml(usuario.login)}" maxlength="100" autocomplete="off" spellcheck="false" ${usuario.perfil === 'administrador' && !Auth.ehAdministrador() ? 'disabled' : ''} /></div>
+        <p class="ajuda">Letras sem acento, números, ponto, hífen ou sublinhado. Se mudar, o usuário passa a entrar com o novo login (a senha continua a mesma).</p>
         <div class="campo"><label>Perfil</label>
           <select id="usPerfil">
             <option value="analista" ${usuario.perfil === 'analista' ? 'selected' : ''}>Analista</option>
@@ -158,6 +160,16 @@ const TelaUsuarios = (function () {
       if (!editando) {
         dados.nome = document.getElementById('usNome').value.trim();
         if (!dados.nome) { UI.mostrarErro(erroEl, 'Informe o nome completo.'); return; }
+      } else {
+        // Login só vai ao backend se mudou (ver atualizarUsuario, gaocg-supabase/.../usuarios.ts).
+        const login = document.getElementById('usLogin').value.trim().toLowerCase();
+        if (login !== String(usuario.login || '').toLowerCase()) {
+          if (!/^[a-z0-9][a-z0-9._-]{2,99}$/.test(login)) {
+            UI.mostrarErro(erroEl, 'O login deve ter de 3 a 100 caracteres: letras sem acento, números, ponto, hífen ou sublinhado, sem espaços.');
+            return;
+          }
+          dados.login = login;
+        }
       }
       try {
         if (editando) {
