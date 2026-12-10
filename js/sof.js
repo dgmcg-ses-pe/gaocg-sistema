@@ -26,7 +26,6 @@ const TelaSof = (function () {
     { id: 'sofPeriodoInicio', rotulo: 'Período (início)' },
     { id: 'sofPeriodoFim', rotulo: 'Período (fim)' },
     { id: 'seiTipoSolicitacao', rotulo: 'Solicito' },
-    { id: 'seiTipoPleito', rotulo: 'Assinalar o pleito' },
     { id: 'seiAreaSetorSolicitante', rotulo: 'Área/setor solicitante' },
     { id: 'seiTemaPoas', rotulo: 'Tema POAS' },
     { id: 'sofObjeto', rotulo: 'Objeto' },
@@ -623,7 +622,6 @@ const TelaSof = (function () {
     { id: 'seiPrevistoPca', campo: 'sei_previsto_pca' },
     { id: 'seiNumeroPca', campo: 'sei_numero_pca' },
     { id: 'seiNumeroDfd', campo: 'sei_numero_dfd' },
-    { id: 'seiTipoPleito', campo: 'sei_tipo_pleito' },
     { id: 'seiJustificativaPleito', campo: 'sei_justificativa_pleito' },
     { id: 'seiAreaSetorSolicitante', campo: 'sei_area_setor_solicitante' },
     { id: 'seiTemaPoas', campo: 'sei_tema_poas' },
@@ -788,7 +786,6 @@ const TelaSof = (function () {
           <div class="campo"><label>Nº do PCA</label><input id="seiNumeroPca" value="${v('sei_numero_pca')}" /></div>
           <div class="campo"><label>Nº do DFD</label><input id="seiNumeroDfd" value="${v('sei_numero_dfd')}" /></div>
         </div>
-        <div class="campo"><label>Assinalar o pleito *</label><select id="seiTipoPleito"><option value="">Selecione...</option>${OPCOES_SEI_PLEITO.map(o => opt(sof ? sof.sei_tipo_pleito : '', o)).join('')}</select></div>
 
         <h4 class="sei-secao-titulo">Contexto</h4>
         <div class="campo"><label>Justificativa do pleito para a CPF/SAD</label><textarea id="seiJustificativaPleito" rows="3">${v('sei_justificativa_pleito')}</textarea></div>
@@ -1386,7 +1383,6 @@ const TelaSof = (function () {
       sei_previsto_pca: document.getElementById('seiPrevistoPca').value,
       sei_numero_pca: document.getElementById('seiNumeroPca').value.trim(),
       sei_numero_dfd: document.getElementById('seiNumeroDfd').value.trim(),
-      sei_tipo_pleito: document.getElementById('seiTipoPleito').value,
       sei_justificativa_pleito: document.getElementById('seiJustificativaPleito').value.trim(),
       sei_area_setor_solicitante: document.getElementById('seiAreaSetorSolicitante').value.trim(),
       sei_tema_poas: document.getElementById('seiTemaPoas').value.trim(),
@@ -2327,12 +2323,6 @@ const TelaSof = (function () {
     'DECLARAÇÃO DE DISPONIBILIDADE ORÇAMENTÁRIA',
     'DOTAÇÃO ORÇAMENTÁRIA E PROGRAMAÇÃO FINANCEIRA PARA EMPENHO'
   ];
-  const OPCOES_SEI_PLEITO = [
-    'Licitação', 'Adesão à ARP', 'Reajuste', 'TAC',
-    'Dispensa de Licitação', 'Consumo de ARP', 'Acréscimo Contratual', 'Contratação Direta',
-    'Inexigibilidade', 'Edital de Credenciamento', 'Emenda Parlamentar Estadual', 'Reequilíbrio Econômico Financeiro',
-    'Formação de ARP', 'Adesão a Credenciamento'
-  ];
   const NOMES_MESES_SEI_ = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const OBSERVACOES_SEI_ = [
     'Para as Diárias/Capacitação acrescentar: período do evento, localização do evento, número de participantes e carga horária;',
@@ -2435,8 +2425,9 @@ const TelaSof = (function () {
       `<p>( ${marcado_(sof.sei_tipo_solicitacao, op)} ) ${UI.escaparHtml(op)}</p>`).join('');
 
     // Layout fixo do modelo: as duas últimas opções ocupam duas linhas (rowspan).
+    // "Assinalar o pleito" saiu da SOF (2026-12-10): a tabela continua no documento, sem marca.
     const celulaPleito_ = (op, atributos) =>
-      `<td${atributos || ''}>( ${marcado_(sof.sei_tipo_pleito, op)} ) ${UI.escaparHtml(op)}</td>`;
+      `<td${atributos || ''}>( &nbsp; ) ${UI.escaparHtml(op)}</td>`;
     const largura_ = pct => ` style="width:${pct}%"`;
     const pleitoHtml = `
       <tr>${celulaPleito_('Licitação', largura_(20))}${celulaPleito_('Adesão à ARP', largura_(24))}${celulaPleito_('Reajuste', largura_(26))}${celulaPleito_('TAC', largura_(30))}</tr>
