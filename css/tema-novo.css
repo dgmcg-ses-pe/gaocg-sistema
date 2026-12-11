@@ -452,3 +452,6 @@ html[data-tema="novo"] .graf-val-txt { fill: var(--cinza-700); }
 html[data-tema="novo"] .rel-secao > label { color: var(--azul-escuro); }
 html[data-tema="novo"] .rel-hint { color: var(--cinza-500); }
 html[data-tema="novo"] .rel-modelos, html[data-tema="novo"] .rel-salvar { background: var(--superficie-2); border-radius: var(--raio); }
+
+/* Objeto fora da lista / não escolhido (2026-12-11) - ver .objeto-fora-lista em style.css. */
+html[data-tema="novo"] .campo select.objeto-fora-lista { border-color: var(--vermelho); background: var(--vermelho-claro); }

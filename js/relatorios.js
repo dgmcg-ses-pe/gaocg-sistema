@@ -29,7 +29,7 @@ const TelaRelatorios = (function () {
   const FILTROS_POR_FONTE_ = {
     recibos: ['competencia', 'ano', 'unidade', 'oss', 'tipo_unidade', 'objeto', 'fonte', 'dea', 'status'],
     notasEmpenho: ['competencia', 'ano', 'unidade', 'oss', 'tipo_unidade', 'objeto', 'fonte', 'dea', 'saldoBaixo'],
-    sof: ['ano', 'unidade', 'oss', 'tipo_unidade', 'objeto', 'fonte', 'dea', 'semNe'],
+    sof: ['ano', 'unidade', 'oss', 'tipo_unidade', 'tipo_sof', 'objeto', 'fonte', 'dea', 'semNe'],
     unidades: ['unidade', 'tipo_unidade', 'oss', 'somenteAtivas']
   };
   // tipo 'multi' = filtro de múltipla escolha; 'check' = caixinha. `chave` é o
@@ -40,6 +40,7 @@ const TelaRelatorios = (function () {
     unidade: { tipo: 'multi', rotulo: 'Unidade', chave: 'unidade_id', opcoes: f => (f === 'unidades' ? state.opcoes.todasUnidades : state.opcoes.unidades) },
     oss: { tipo: 'multi', rotulo: 'OSS', chave: 'oss', opcoes: () => state.opcoes.oss },
     tipo_unidade: { tipo: 'multi', rotulo: 'Tipo de unidade', chave: 'tipo_unidade', opcoes: () => state.opcoes.tipoUnidade },
+    tipo_sof: { tipo: 'multi', rotulo: 'Tipo de SOF', chave: 'tipo', opcoes: () => OPCOES_SOF_TIPO_ },
     objeto: { tipo: 'multi', rotulo: 'Objeto', chave: 'objeto', opcoes: () => state.opcoes.objeto },
     fonte: { tipo: 'multi', rotulo: 'Fonte', chave: 'fonte', opcoes: () => OPCOES_FONTE_ },
     dea: { tipo: 'multi', rotulo: 'DEA', chave: 'dea', opcoes: () => ['SIM', 'NÃO'] },
@@ -65,6 +66,8 @@ const TelaRelatorios = (function () {
   };
   const ROTULO_DIMENSAO_ = { oss: 'OSS', unidade: 'Unidade', fonte: 'Fonte' };
   const OPCOES_FONTE_ = ['TESOURO', 'SUS', 'Outra'];
+  // Mesmas opções de OPCOES_SOF_TIPO (js/sof.js).
+  const OPCOES_SOF_TIPO_ = ['Emenda Parlamentar Federal/Estadual', 'Investimento', 'Pagamentos Regulares'];
   const FORMATOS_ = [
     { valor: 'tela', rotulo: 'Visualizar na tela', icone: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' },
     { valor: 'pdf', rotulo: 'PDF (impressão)', icone: '<path d="M6 9V2h12v7"/><rect x="2" y="9" width="20" height="8" rx="2"/><path d="M6 14h12v8H6z"/>' },
@@ -380,7 +383,8 @@ const TelaRelatorios = (function () {
       const def = FILTRO_DEF_[k];
       let v = f[def.chave];
       // A tela de Unidades chama o tipo de "tipo"; o relatório, de "tipo_unidade" (o backend aceita os dois).
-      if (k === 'tipo_unidade' && vazio_(v)) v = f.tipo;
+      // Na SOF, "tipo" é o Tipo de SOF (filtro tipo_sof), não o da unidade.
+      if (k === 'tipo_unidade' && fonte === 'unidades' && vazio_(v)) v = f.tipo;
       if (def.tipo === 'multi') UI.definirValoresFiltroMultiplo(idFiltro_(k), Array.isArray(v) ? v : (vazio_(v) ? [] : [v]));
       else document.getElementById(idFiltro_(k)).checked = v === undefined ? !!def.padrao : !!v;
     });

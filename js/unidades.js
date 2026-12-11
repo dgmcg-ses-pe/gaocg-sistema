@@ -22,6 +22,8 @@ const TelaUnidades = (function () {
   // Opções de Objeto (Listas Personalizadas) pro <select> de cada exceção -
   // carregadas 1x em render(), junto com OSS.
   let opcoesObjetoUnidades_ = [];
+  // Textos da lista OBJETO para os selects de T.A. (cresce com "+ Adicionar novo objeto...").
+  let valoresObjetoTa_ = [];
   let ultimoFiltroJson = null;
   let paginaAtual = 1;
   let totalRegistros = 0;
@@ -235,9 +237,11 @@ const TelaUnidades = (function () {
   }
 
   function linhaTaDetalheHtml_(t) {
-    const rotulo = `${t.objeto_ta || '-'} (T.A. ${t.numero_ta || '-'})`;
+    // Objeto (da lista) desde 2026-12-11; a descrição livre antiga vem depois, quando diferente.
+    const descricao = t.objeto_ta && t.objeto_ta !== t.objeto ? ' - ' + t.objeto_ta : '';
+    const rotulo = `${t.objeto || '⚠ Sem objeto'}${descricao} (T.A. ${t.numero_ta || '-'})`;
     return `
-      <div class="cartao-unidade-detalhe-linha">
+      <div class="cartao-unidade-detalhe-linha${t.objeto ? '' : ' cartao-unidade-ta-sem-objeto'}">
         <span title="${UI.escaparHtml(rotulo)}">${UI.escaparHtml(rotulo)}</span>
         <span>${UI.formatarMoeda(t.valor_ta)}</span>
       </div>
@@ -301,6 +305,18 @@ const TelaUnidades = (function () {
         : `<button type="button" class="botao-icone" data-acao="restaurar" title="Restaurar">${ICONE_RESTAURAR}</button>`}`;
   }
 
+  /**
+   * T.A. sem objeto da lista (pedido do usuário, 2026-12-11): o objeto passou a
+   * sair da lista personalizada e os T.A.s antigos sem correspondência ficaram
+   * sem objeto - o card avisa até alguém escolher.
+   */
+  function avisoTasSemObjetoHtml_(unidade) {
+    const sem = (unidade.tas || []).filter(t => !t.objeto);
+    if (!sem.length) return '';
+    const nomes = sem.map(t => t.objeto_ta || ('T.A. ' + (t.numero_ta || '-'))).join('; ');
+    return `<p class="cartao-unidade-aviso-objeto" title="${UI.escaparHtml(nomes)}">⚠ ${sem.length === 1 ? '1 pagamento (T.A.) sem objeto definido' : sem.length + ' pagamentos (T.A.) sem objeto definido'}: edite a unidade e escolha o objeto de cada um (${UI.escaparHtml(nomes)}).</p>`;
+  }
+
   function renderCards() {
     const alvo = document.getElementById('listaUnidades');
     if (!unidades.length) {
@@ -317,6 +333,7 @@ const TelaUnidades = (function () {
             <span class="cartao-unidade-repasse-total">Repasse Mensal Total: ${UI.formatarMoeda(u.parcela_mensal_total)}</span>
           </div>
           <div class="cartao-unidade-meta">${UI.escaparHtml(u.tipo || '-')} · OSS ${UI.escaparHtml(u.oss || '-')} · ${UI.escaparHtml(u.cnpj || '-')} · Contrato CEO ${UI.escaparHtml(u.contrato_ceo || '-')}</div>
+          ${avisoTasSemObjetoHtml_(u)}
           ${prazoContratoHtml_(u)}
           ${detalheTasHtml(u)}
         </div>
@@ -424,7 +441,9 @@ const TelaUnidades = (function () {
   /** Lê as linhas de T.A. direto do DOM (fonte da verdade entre re-renders) - mesmo padrão de lerLinhasFontesDoDom_ em js/sof.js. */
   function lerLinhasTasDoDom_() {
     return Array.from(document.querySelectorAll('#tasContainer .linha-ta')).map(linha => ({
-      objeto_ta: linha.querySelector('.linha-ta-objeto').value,
+      // "+ Adicionar novo objeto..." é só um gatilho, não um valor.
+      objeto: linha.querySelector('.linha-ta-objeto').value === '__novo_objeto__' ? '' : linha.querySelector('.linha-ta-objeto').value,
+      objeto_ta: linha.querySelector('.linha-ta-descricao').value,
       numero_ta: linha.querySelector('.linha-ta-numero').value,
       valor_ta: UI.parseValorBr(linha.querySelector('.linha-ta-valor').value),
       tipo_pagamento: linha.querySelector('.linha-ta-tipo-pagamento').value,
@@ -445,7 +464,8 @@ const TelaUnidades = (function () {
     return `
       <div class="linha-ta" data-indice="${indice}">
         <div class="linha-ta-campos">
-          <div class="campo"><label>Objeto do T.A.</label><input class="linha-ta-objeto" value="${UI.escaparHtml(item.objeto_ta || '')}" placeholder="Ex.: T.E.A. ou Aquisição de Equipamentos" /></div>
+          <div class="campo"><label>Objeto do T.A. *</label>${TelaListas.selectObjetoHtml('linha-ta-objeto', valoresObjetoTa_, item.objeto)}</div>
+          <div class="campo"><label>Descrição</label><input class="linha-ta-descricao" value="${UI.escaparHtml(item.objeto_ta || '')}" placeholder="Ex.: Locação de 02 ambulâncias" /></div>
           <div class="campo"><label>Nº do T.A.</label><input class="linha-ta-numero" value="${UI.escaparHtml(item.numero_ta || '')}" placeholder="Ex.: 1º" /></div>
           <div class="campo"><label>Valor do T.A.</label><input class="linha-ta-valor campo-moeda" type="text" inputmode="decimal" value="${item.valor_ta || ''}" /></div>
         </div>
@@ -465,6 +485,7 @@ const TelaUnidades = (function () {
   function renderTasFormulario() {
     const alvo = document.getElementById('tasContainer');
     alvo.innerHTML = linhasTas.map((item, i) => linhaTaHtml(item, i)).join('');
+    TelaListas.ligarSelectsObjeto(alvo, 'linha-ta-objeto', valoresObjetoTa_);
     alvo.querySelectorAll('.linha-fonte-remover').forEach(btn => {
       btn.addEventListener('click', () => {
         linhasTas = lerLinhasTasDoDom_();
@@ -568,8 +589,9 @@ const TelaUnidades = (function () {
 
   function abrirFormulario(unidade) {
     const editando = !!unidade;
+    valoresObjetoTa_ = opcoesObjetoUnidades_.map(o => o.valor);
     linhasTas = (unidade && unidade.tas) ? unidade.tas.map(t => ({
-      objeto_ta: t.objeto_ta, numero_ta: t.numero_ta, valor_ta: t.valor_ta,
+      objeto: t.objeto, objeto_ta: t.objeto_ta, numero_ta: t.numero_ta, valor_ta: t.valor_ta,
       tipo_pagamento: t.tipo_pagamento, data_vencimento: t.data_vencimento
     })) : [];
     // Unidade nova (sessão 2026-09-01, pedido do usuário): já nasce com as 2
@@ -647,7 +669,7 @@ const TelaUnidades = (function () {
     renderTasFormulario();
     document.getElementById('btnAdicionarTa').addEventListener('click', () => {
       linhasTas = lerLinhasTasDoDom_();
-      linhasTas.push({ objeto_ta: '', numero_ta: '', valor_ta: '', tipo_pagamento: 'regular', data_vencimento: '' });
+      linhasTas.push({ objeto: '', objeto_ta: '', numero_ta: '', valor_ta: '', tipo_pagamento: 'regular', data_vencimento: '' });
       renderTasFormulario();
     });
 
@@ -669,6 +691,12 @@ const TelaUnidades = (function () {
       // Portao unico dos campos monetarios (UI.validarCamposMoeda, js/app.js):
       // recusa texto que nao vira numero em vez de gravar R$ 0,00 sem avisar.
       if (!UI.validarCamposMoeda()) return;
+      const selectsObjetoTa = Array.from(document.querySelectorAll('#tasContainer .linha-ta-objeto'));
+      if (selectsObjetoTa.some(s => !TelaListas.objetoEscolhidoValido(s))) {
+        selectsObjetoTa.filter(s => !TelaListas.objetoEscolhidoValido(s)).forEach(s => s.classList.add('objeto-fora-lista'));
+        UI.mostrarErro(erroEl, 'Escolha o objeto (da lista) de cada T.A. Se não houver um adequado, use "+ Adicionar novo objeto...".');
+        return;
+      }
       const dados = {
         nome: document.getElementById('uNome').value.trim(),
         tipo: document.getElementById('uTipo').value,

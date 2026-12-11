@@ -148,5 +148,76 @@ const TelaListas = (function () {
     return Api.chamar('listarOpcoes', { tipo_lista: tipoLista }, Object.assign({ cache: true }, opcoes));
   }
 
-  return { render, obterOpcoes };
+  // ===== Campo de Objeto só da lista (pedido do usuário, 2026-12-11) =====
+  // Todo campo de objeto do app tira o valor da lista personalizada OBJETO.
+  // Usado nas linhas de fonte da SOF e nos T.A.s da unidade (linhas repetidas,
+  // por isso classe e não id). Valor gravado que não está na lista aparece
+  // marcado como "fora da lista" e com data-fora-lista, para a tela barrar o
+  // salvamento até o usuário escolher um objeto cadastrado.
+  const NOVO_OBJETO_ = '__novo_objeto__';
+
+  /** <select> de Objeto. `valores`: textos da lista (já carregados por obterOpcoes('OBJETO')). */
+  function selectObjetoHtml(classe, valores, valorAtual) {
+    const atual = String(valorAtual || '').trim();
+    const fora = atual && valores.indexOf(atual) === -1;
+    return `<select class="${classe}${fora ? ' objeto-fora-lista' : ''}">
+      <option value="">Selecione o objeto...</option>
+      ${fora ? `<option value="${UI.escaparHtml(atual)}" data-fora-lista="1" selected>⚠ ${UI.escaparHtml(atual)} (fora da lista)</option>` : ''}
+      ${valores.map(v => `<option value="${UI.escaparHtml(v)}" ${v === atual ? 'selected' : ''}>${UI.escaparHtml(v)}</option>`).join('')}
+      <option value="${NOVO_OBJETO_}">+ Adicionar novo objeto...</option>
+    </select>`;
+  }
+
+  /** true se o valor escolhido no select é um objeto da lista (nem vazio, nem "fora da lista"). */
+  function objetoEscolhidoValido(select) {
+    const opcao = select && select.selectedOptions[0];
+    return !!(select && select.value && select.value !== NOVO_OBJETO_ && opcao && !opcao.dataset.foraLista);
+  }
+
+  /**
+   * Liga os selects de Objeto de `raiz` (todos com `classe`): "+ Adicionar novo
+   * objeto..." cadastra na lista na hora (criarOpcao) e já seleciona. `valores`
+   * é o array usado pra montar os selects - o objeto novo entra nele, para as
+   * próximas linhas já mostrarem.
+   */
+  function ligarSelectsObjeto(raiz, classe, valores) {
+    raiz.querySelectorAll('select.' + classe).forEach(select => {
+      let anterior = select.value;
+      select.addEventListener('focus', () => { anterior = select.value; });
+      select.addEventListener('change', async function () {
+        this.classList.toggle('objeto-fora-lista', !objetoEscolhidoValido(this) && !!this.value && this.value !== NOVO_OBJETO_);
+        if (this.value !== NOVO_OBJETO_) { anterior = this.value; return; }
+        const digitado = (prompt('Nome do novo objeto (entra na lista personalizada de Objetos):') || '').trim();
+        if (!digitado) { this.value = anterior; return; }
+        let valor = valores.find(v => v.toLowerCase() === digitado.toLowerCase());
+        if (!valor) {
+          try {
+            await Api.chamar('criarOpcao', { data: { tipo_lista: 'OBJETO', valor: digitado } });
+            Api.invalidarCache('listarOpcoes');
+            if (typeof CacheAbas !== 'undefined') CacheAbas.invalidar('listas');
+            valores.push(digitado);
+            valor = digitado;
+            UI.toast('Objeto "' + digitado + '" adicionado à lista.', 'sucesso');
+          } catch (err) {
+            UI.toast(err.message, 'erro');
+            this.value = anterior;
+            return;
+          }
+        }
+        // Põe a opção nova em todos os selects desta raiz (antes do "+ Adicionar").
+        raiz.querySelectorAll('select.' + classe).forEach(s => {
+          if (Array.from(s.options).some(o => o.value === valor)) return;
+          const opcao = document.createElement('option');
+          opcao.value = valor;
+          opcao.textContent = valor;
+          s.insertBefore(opcao, s.querySelector(`option[value="${NOVO_OBJETO_}"]`));
+        });
+        this.value = valor;
+        anterior = valor;
+        this.classList.remove('objeto-fora-lista');
+      });
+    });
+  }
+
+  return { render, obterOpcoes, selectObjetoHtml, objetoEscolhidoValido, ligarSelectsObjeto };
 })();

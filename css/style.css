@@ -288,7 +288,7 @@ h2.titulo-tela { margin: 0 0 16px; font-size: 18px; color: var(--azul-escuro); }
  * ".linha-fonte-cronograma" acima.
  */
 .linha-ta { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px 40px 12px 12px; background: var(--cinza-100); border-radius: 8px; }
-.linha-ta-campos { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 12px; align-items: start; }
+.linha-ta-campos { display: grid; grid-template-columns: 1.3fr 1.3fr 1fr 1fr; gap: 0 12px; align-items: start; }
 .linha-ta-pagamento { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; }
 .linha-ta-campos .campo, .linha-ta-pagamento .campo { margin-bottom: 0; }
 .linha-ta .linha-fonte-remover { position: absolute; top: 8px; right: 8px; margin-top: 0; }
@@ -1129,3 +1129,10 @@ input.rel-input { min-width: 200px; flex: 1; }
 .outras-nes-controle select { flex: 1; min-width: 0; }
 .outras-nes-lista > .botao { align-self: flex-start; }
 .tabela-reforcos.com-ne th, .tabela-reforcos.com-ne td { white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
+
+/* Objeto fora da lista personalizada ou ainda não escolhido (2026-12-11) - ver
+   TelaListas.selectObjetoHtml em js/listas.js (linhas de fonte da SOF e T.A.s). */
+.campo select.objeto-fora-lista { border-color: var(--vermelho); background: var(--vermelho-claro); }
+.campo select.objeto-fora-lista option { background: var(--branco); color: var(--cinza-900); }
+.cartao-unidade-aviso-objeto { color: var(--vermelho); font-size: 12.5px; font-weight: 600; margin: 4px 0 6px; }
+.cartao-unidade-ta-sem-objeto span:first-child { color: var(--vermelho); }

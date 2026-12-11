@@ -128,6 +128,7 @@ const TelaSof = (function () {
           <div class="campo campo-filtro-multiplo"><label>Unidade</label><div id="sofFiltroUnidade"></div></div>
           <div class="campo campo-filtro-multiplo"><label>OSS</label><div id="sofFiltroOss"></div></div>
           <div class="campo campo-filtro-multiplo"><label>Tipo de unidade</label><div id="sofFiltroTipoUnidade"></div></div>
+          <div class="campo campo-filtro-multiplo"><label>Tipo de SOF</label><div id="sofFiltroTipoSof"></div></div>
           <div class="campo campo-filtro-multiplo"><label>Objeto</label><div id="sofFiltroObjeto"></div></div>
           <div class="campo campo-filtro-multiplo"><label>Fonte</label><div id="sofFiltroFonte"></div></div>
           <div class="campo campo-filtro-multiplo"><label>DEA</label><div id="sofFiltroDea"></div></div>
@@ -171,6 +172,7 @@ const TelaSof = (function () {
     UI.criarFiltroMultiplo('sofFiltroOss', opcoesOss.map(o => o.valor), null, aplicarFiltros_);
     UI.criarFiltroMultiplo('sofFiltroObjeto', opcoesObjeto.map(o => o.valor), null, aplicarFiltros_);
     UI.criarFiltroMultiplo('sofFiltroTipoUnidade', tiposUnidade, null, aplicarFiltros_);
+    UI.criarFiltroMultiplo('sofFiltroTipoSof', OPCOES_SOF_TIPO, null, aplicarFiltros_);
     UI.criarFiltroMultiplo('sofFiltroDea', ['SIM', 'NÃO'], null, aplicarFiltros_);
     UI.criarFiltroMultiplo('sofFiltroFonte', OPCOES_FONTE, null, aplicarFiltros_);
     UI.criarFiltroMultiplo('sofFiltroAno', UI.listaAnos(), null, aplicarFiltros_);
@@ -192,6 +194,7 @@ const TelaSof = (function () {
     { id: 'sofFiltroUnidade', rotulo: 'Unidade', tipo: 'multiplo' },
     { id: 'sofFiltroOss', rotulo: 'OSS', tipo: 'multiplo' },
     { id: 'sofFiltroTipoUnidade', rotulo: 'Tipo de unidade', tipo: 'multiplo' },
+    { id: 'sofFiltroTipoSof', rotulo: 'Tipo de SOF', tipo: 'multiplo' },
     { id: 'sofFiltroObjeto', rotulo: 'Objeto', tipo: 'multiplo' },
     { id: 'sofFiltroFonte', rotulo: 'Fonte', tipo: 'multiplo' },
     { id: 'sofFiltroDea', rotulo: 'DEA', tipo: 'multiplo' },
@@ -214,6 +217,8 @@ const TelaSof = (function () {
       oss: UI.valoresFiltroMultiplo('sofFiltroOss'),
       objeto: UI.valoresFiltroMultiplo('sofFiltroObjeto'),
       tipo_unidade: UI.valoresFiltroMultiplo('sofFiltroTipoUnidade'),
+      // Tipo de SOF (pedido do usuário, 2026-12-11) - o backend já filtrava por `tipo`.
+      tipo: UI.valoresFiltroMultiplo('sofFiltroTipoSof'),
       dea: UI.valoresFiltroMultiplo('sofFiltroDea'),
       fonte: UI.valoresFiltroMultiplo('sofFiltroFonte'),
       // Ano de exercício, tirado do Nº SOF ("173/2026") - ver anoDoSof_ em
@@ -232,7 +237,7 @@ const TelaSof = (function () {
    * valor "vazio" equivalente.
    */
   function filtrosPadrao_() {
-    return { busca: '', unidade_id: [], oss: [], objeto: [], tipo_unidade: [], dea: [], fonte: [], ano: [], semNe: false };
+    return { busca: '', unidade_id: [], oss: [], objeto: [], tipo_unidade: [], tipo: [], dea: [], fonte: [], ano: [], semNe: false };
   }
 
   /**
@@ -293,6 +298,7 @@ const TelaSof = (function () {
     sofFiltroOss: { chave: 'oss' },
     sofFiltroObjeto: { chave: 'objeto' },
     sofFiltroTipoUnidade: { chave: 'tipo_unidade' },
+    sofFiltroTipoSof: { chave: 'tipo' },
     sofFiltroDea: { chave: 'dea' },
     sofFiltroFonte: { chave: 'fonte' },
     sofFiltroAno: { chave: 'ano' }
@@ -817,7 +823,6 @@ const TelaSof = (function () {
 
         <div class="campo">
           <label>Fontes de recurso e cronograma de desembolso *</label>
-          <datalist id="listaObjetosSof">${opcoesObjeto.map(o => `<option value="${UI.escaparHtml(o.valor)}">`).join('')}</datalist>
           <div id="sofFontesContainer" class="linhas-fonte"></div>
           <div class="linhas-fonte-rodape">
             <button type="button" class="botao" id="btnAdicionarFonte">+ Adicionar fonte</button>
@@ -1189,7 +1194,8 @@ const TelaSof = (function () {
       const totalAtendidoAttr = linha.dataset.totalAtendido;
       return {
         fonte: linha.querySelector('.linha-fonte-select').value,
-        objeto: linha.querySelector('.linha-fonte-objeto').value.trim(),
+        // "+ Adicionar novo objeto..." é só um gatilho, não um valor.
+        objeto: linha.querySelector('.linha-fonte-objeto').value === '__novo_objeto__' ? '' : linha.querySelector('.linha-fonte-objeto').value.trim(),
         codigo_poas: linha.querySelector('.linha-fonte-codigo-poas').value.trim(),
         parcela_mensal: UI.parseValorBr(linha.querySelector('.linha-fonte-parcela').value),
         cronograma: Array.from(linha.querySelectorAll('.linha-fonte-mes')).map(i => ({ mes: Number(i.dataset.mes), valor: UI.parseValorBr(i.value) })),
@@ -1212,9 +1218,9 @@ const TelaSof = (function () {
    *
    * Objeto (sessão 2026-07-29): campo próprio por linha de fonte (ex.:
    * "CONTRATO DE GESTÃO (TES)"), obrigatório - é o que amarra NE/Recibo ao
-   * objeto certo. Input com
-   * <datalist> (sugestões da mesma lista de Objeto usada em todo o app),
-   * mas aceita texto livre - não é um <select> fechado.
+   * objeto certo. Desde 2026-12-11 (pedido do usuário) é um <select> fechado
+   * na lista personalizada OBJETO (TelaListas.selectObjetoHtml) - antes era
+   * <datalist> com texto livre.
    *
    * Destaque verde/vermelho no cronograma (sessão 2026-07-29, pedido do
    * usuário): só aparece quando o SOF já está salvo e tem total_atendido
@@ -1254,7 +1260,7 @@ const TelaSof = (function () {
               ${OPCOES_FONTE.map(f => `<option ${item.fonte === f ? 'selected' : ''}>${f}</option>`).join('')}
             </select>
           </div>
-          <div class="campo"><label>Objeto</label><input class="linha-fonte-objeto" list="listaObjetosSof" value="${UI.escaparHtml(item.objeto || '')}" placeholder="Ex.: CONTRATO DE GESTÃO (TES)" /></div>
+          <div class="campo"><label>Objeto</label>${TelaListas.selectObjetoHtml('linha-fonte-objeto', opcoesObjetoAtuais, item.objeto)}</div>
           <div class="campo"><label>Código POAS</label><input class="linha-fonte-codigo-poas" value="${UI.escaparHtml(item.codigo_poas || '')}" /></div>
           <div class="campo"><label>Parcela Mensal</label><input class="linha-fonte-parcela campo-moeda" type="text" inputmode="decimal" value="${item.parcela_mensal || ''}" /></div>
           <div class="campo"><label>Total Solicitado</label><strong class="linha-fonte-total-exibicao">R$ 0,00</strong></div>
@@ -1291,6 +1297,7 @@ const TelaSof = (function () {
         renderFontesFormulario();
       });
     });
+    TelaListas.ligarSelectsObjeto(alvo, 'linha-fonte-objeto', opcoesObjetoAtuais);
     alvo.querySelectorAll('.linha-fonte-select').forEach(select => {
       select.addEventListener('change', function () {
         const outras = Array.from(alvo.querySelectorAll('.linha-fonte-select')).filter(s => s !== this);
@@ -2273,6 +2280,12 @@ const TelaSof = (function () {
       if (!String(linha.fonte || '').trim() || !String(linha.parcela_mensal || '').trim()) {
         return { mensagem: 'Preencha fonte e parcela mensal em todas as linhas de fonte.', ids: [], seletorExtra: '#sofFontesContainer' };
       }
+      if (!linha.objeto) return { mensagem: 'Escolha o objeto de cada linha de fonte.', ids: [], seletorExtra: '#sofFontesContainer' };
+    }
+    if (Array.from(document.querySelectorAll('#sofFontesContainer .linha-fonte-objeto')).some(s => !TelaListas.objetoEscolhidoValido(s))) {
+      return { mensagem: 'Há objeto fora da lista nas linhas de fonte (marcado com ⚠). Escolha um objeto cadastrado.', ids: [], seletorExtra: '#sofFontesContainer' };
+    }
+    for (const linha of fontes) {
       const soma = linha.cronograma.reduce((s, c) => s + (Number(c.valor) || 0), 0);
       if (soma <= 0) return { mensagem: 'Preencha ao menos um mês com valor maior que zero em cada linha de fonte.', ids: [], seletorExtra: '#sofFontesContainer' };
     }
