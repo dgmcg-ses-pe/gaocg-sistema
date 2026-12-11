@@ -184,7 +184,7 @@ const TelaRelatorios = (function () {
                 </div>
               </div>
               <div id="relColunas" class="rel-colunas"></div>
-              <p class="rel-hint">As colunas de valor (R$) recebem subtotal e total geral.</p>
+              <p class="rel-hint">Arraste uma coluna (aqui ou no cabeçalho da prévia) para mudar a ordem. As colunas de valor (R$) recebem subtotal e total geral.</p>
             </section>
 
             <section class="rel-secao">
@@ -241,6 +241,7 @@ const TelaRelatorios = (function () {
       renderExtras_();
       agendarDados_();
     });
+    ligarArrasteColunas_();
     document.getElementById('btnRelColTodas').addEventListener('click', () => marcarColunas_(true));
     document.getElementById('btnRelColNenhuma').addEventListener('click', () => marcarColunas_(false));
     document.getElementById('btnRelGerar').addEventListener('click', gerar_);
@@ -320,8 +321,75 @@ const TelaRelatorios = (function () {
 
   function montarColunas_(fonte) {
     document.getElementById('relColunas').innerHTML = colunasVisiveis_(fonte).map(c =>
-      `<label class="rotulo-checkbox rel-col-item"><input type="checkbox" class="rel-col" id="relCol_${UI.escaparHtml(c.key)}" value="${UI.escaparHtml(c.key)}" checked /> ${UI.escaparHtml(c.rotulo)}${c.tipo === 'moeda' ? ' <span class="rel-col-tipo">R$</span>' : ''}</label>`
+      `<label class="rotulo-checkbox rel-col-item" draggable="true" data-col="${UI.escaparHtml(c.key)}" title="Arraste para mudar a ordem"><span class="rel-col-alca" aria-hidden="true">⠿</span><input type="checkbox" class="rel-col" id="relCol_${UI.escaparHtml(c.key)}" value="${UI.escaparHtml(c.key)}" checked /> ${UI.escaparHtml(c.rotulo)}${c.tipo === 'moeda' ? ' <span class="rel-col-tipo">R$</span>' : ''}</label>`
     ).join('');
+  }
+
+  // ----- ordem das colunas (pedido do usuário, 2026-12-11) -----
+  // A ordem é a dos itens em #relColunas: lerConfigAtual_ lê as marcadas nessa
+  // ordem, e o backend devolve as colunas na ordem recebida (tela/PDF/CSV/
+  // Sheets e modelos salvos seguem junto). Arrastar na lista ou no cabeçalho
+  // da prévia só move o item da lista e redesenha a prévia.
+
+  /** Move a coluna `chave` para antes (ou depois) da coluna `alvo` na lista. */
+  function moverColuna_(chave, alvo, depois) {
+    if (!chave || !alvo || chave === alvo) return;
+    const lista = document.getElementById('relColunas');
+    const item = lista.querySelector(`.rel-col-item[data-col="${CSS.escape(chave)}"]`);
+    const ref = lista.querySelector(`.rel-col-item[data-col="${CSS.escape(alvo)}"]`);
+    if (!item || !ref) return;
+    lista.insertBefore(item, depois ? ref.nextSibling : ref);
+    renderPrevia_();
+  }
+
+  /** Coloca os itens da lista na ordem de `chaves` (as que não estão nela vão para o fim). */
+  function ordenarColunas_(chaves) {
+    const lista = document.getElementById('relColunas');
+    (chaves || []).slice().reverse().forEach(k => {
+      const item = lista.querySelector(`.rel-col-item[data-col="${CSS.escape(k)}"]`);
+      if (item) lista.insertBefore(item, lista.firstChild);
+    });
+  }
+
+  /**
+   * Arrastar e soltar nativo (HTML5) nos dois lugares. Os ouvintes ficam no
+   * wizard (delegação), porque a lista e a prévia são redesenhadas a toda hora.
+   * Itens da lista: antes/depois pela metade horizontal (a lista é uma grade);
+   * cabeçalho da prévia: idem.
+   */
+  function ligarArrasteColunas_() {
+    const wizard = document.getElementById('relWizard');
+    let arrastando = '';
+    const alvoDe = e => e.target.closest && e.target.closest('#relColunas .rel-col-item, #relPreviaCorpo th[data-col]');
+    const depoisDe = (e, el) => { const r = el.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
+    const limparMarcas = () => wizard.querySelectorAll('.rel-col-solta-antes, .rel-col-solta-depois, .rel-col-arrastando')
+      .forEach(el => el.classList.remove('rel-col-solta-antes', 'rel-col-solta-depois', 'rel-col-arrastando'));
+    wizard.addEventListener('dragstart', e => {
+      const el = alvoDe(e);
+      if (!el) return;
+      arrastando = el.dataset.col;
+      el.classList.add('rel-col-arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', arrastando); } catch (err) { /* só o Firefox exige */ }
+    });
+    wizard.addEventListener('dragover', e => {
+      const el = alvoDe(e);
+      if (!arrastando || !el) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      wizard.querySelectorAll('.rel-col-solta-antes, .rel-col-solta-depois').forEach(x => x.classList.remove('rel-col-solta-antes', 'rel-col-solta-depois'));
+      if (el.dataset.col !== arrastando) el.classList.add(depoisDe(e, el) ? 'rel-col-solta-depois' : 'rel-col-solta-antes');
+    });
+    wizard.addEventListener('drop', e => {
+      const el = alvoDe(e);
+      if (!arrastando || !el) return;
+      e.preventDefault();
+      const chave = arrastando;
+      arrastando = '';
+      limparMarcas();
+      moverColuna_(chave, el.dataset.col, depoisDe(e, el));
+    });
+    wizard.addEventListener('dragend', () => { arrastando = ''; limparMarcas(); });
   }
 
   function marcarColunas_(marcar) {
@@ -363,8 +431,10 @@ const TelaRelatorios = (function () {
 
   function lerConfigAtual_() {
     const fonte = fonteAtual_();
-    const colunas = colunasVisiveis_(fonte).map(c => c.key)
-      .filter(k => { const el = document.getElementById('relCol_' + k); return el && el.checked; });
+    // Na ordem em que estão na lista (o usuário pode arrastar para reordenar).
+    const visiveis = colunasVisiveis_(fonte).map(c => c.key);
+    const colunas = Array.from(document.querySelectorAll('#relColunas input.rel-col'))
+      .filter(el => el.checked && visiveis.indexOf(el.value) !== -1).map(el => el.value);
     const radioFmt = document.querySelector('input[name=relFormato]:checked');
     return {
       fonte, filtros: lerFiltros_(fonte), colunas,
@@ -404,6 +474,7 @@ const TelaRelatorios = (function () {
     if (!radio) return false;
     radio.checked = true;
     montarFonte_(config.fonte);
+    ordenarColunas_(config.colunas);
     colunasVisiveis_(config.fonte).forEach(c => {
       const el = document.getElementById('relCol_' + c.key);
       if (el) el.checked = !config.colunas || config.colunas.indexOf(c.key) !== -1;
@@ -521,7 +592,7 @@ const TelaRelatorios = (function () {
     const moedaCol = cols.find(c => c.tipo === 'moeda');
     let html = '';
     if (config.incluirGrafico && grupoDe && moedaCol) html += graficoRelatorioHtml_(linhas, grupoDe, moedaCol, config.agruparPor, 6);
-    html += `<div class="rel-previa-tabela">${tabelaRelatorioHtml_(linhas, cols, grupoDe, AMOSTRA_)}</div>`;
+    html += `<div class="rel-previa-tabela">${tabelaRelatorioHtml_(linhas, cols, grupoDe, AMOSTRA_, { arrastavel: true })}</div>`;
     corpo.innerHTML = html;
   }
 
@@ -649,14 +720,17 @@ const TelaRelatorios = (function () {
    * do grupo (ou null = sem agrupar). limites (só na prévia) corta linhas e
    * grupos mostrados, mas subtotais e total geral somam sempre tudo.
    */
-  function tabelaRelatorioHtml_(linhas, cols, grupoDe, limites) {
+  function tabelaRelatorioHtml_(linhas, cols, grupoDe, limites, opcoes) {
+    const arrastavel = !!(opcoes && opcoes.arrastavel);
     const moedaCols = cols.filter(c => c.tipo === 'moeda');
     const cel = (v, tipo) => tipo === 'moeda' ? UI.formatarMoeda(Number(v || 0)) : (v == null ? '' : UI.escaparHtml(String(v)));
     const linhaHtml = r => `<tr>${cols.map(c => `<td class="${c.tipo === 'moeda' ? 'rel-num' : ''}">${cel(r[c.key], c.tipo)}</td>`).join('')}</tr>`;
     const somar = (lista, tot) => lista.forEach(r => moedaCols.forEach(c => { tot[c.key] = (tot[c.key] || 0) + Number(r[c.key] || 0); }));
     const mais = (n, texto) => `<tr class="rel-mais"><td colspan="${cols.length}">… mais ${n} ${texto}</td></tr>`;
 
-    const thead = `<thead><tr>${cols.map(c => `<th class="${c.tipo === 'moeda' ? 'rel-num' : ''}">${UI.escaparHtml(c.rotulo)}</th>`).join('')}</tr></thead>`;
+    // Na prévia o cabeçalho é arrastável para reordenar (ver ligarArrasteColunas_).
+    const thArraste = c => arrastavel ? ` draggable="true" data-col="${UI.escaparHtml(c.key)}" title="Arraste para mudar a ordem"` : '';
+    const thead = `<thead><tr>${cols.map(c => `<th class="${c.tipo === 'moeda' ? 'rel-num' : ''}${arrastavel ? ' rel-th-arrastavel' : ''}"${thArraste(c)}>${UI.escaparHtml(c.rotulo)}</th>`).join('')}</tr></thead>`;
     const totGeral = {};
     somar(linhas, totGeral);
     let tbody = '';

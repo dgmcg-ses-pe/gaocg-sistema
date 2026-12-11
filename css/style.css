@@ -1136,3 +1136,11 @@ input.rel-input { min-width: 200px; flex: 1; }
 .campo select.objeto-fora-lista option { background: var(--branco); color: var(--cinza-900); }
 .cartao-unidade-aviso-objeto { color: var(--vermelho); font-size: 12.5px; font-weight: 600; margin: 4px 0 6px; }
 .cartao-unidade-ta-sem-objeto span:first-child { color: var(--vermelho); }
+
+/* Reordenar colunas do relatório arrastando (2026-12-11) - ver ligarArrasteColunas_ em js/relatorios.js. */
+.rel-col-item { cursor: grab; border-radius: 4px; }
+.rel-col-alca { color: var(--cinza-500); margin-right: 4px; font-size: 12px; user-select: none; }
+.rel-th-arrastavel { cursor: grab; user-select: none; }
+.rel-col-arrastando { opacity: .45; }
+.rel-col-solta-antes { box-shadow: inset 3px 0 0 var(--azul, #3b82f6); }
+.rel-col-solta-depois { box-shadow: inset -3px 0 0 var(--azul, #3b82f6); }
